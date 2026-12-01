@@ -1,7 +1,7 @@
 // Fictional demo details. Replace them before sharing an invitation.
 export const wedding = {
   sheetsEndpoint: "https://script.google.com/macros/s/AKfycbxz6k3I0-DbokLCo22zXbDrzzRh6Ma8Iw_atEsFfWn25rPC6D7JE-9ZhSnmvKeuB6rj/exec", // Paste your deployed Google Apps Script /exec URL here.
-  defaultLanguage: 'en',
+  defaultLanguage: 'id',
   // Leave unavailable parent names blank. Blank names are not displayed.
   groom: {
     name: 'Ryan', fullName: 'RyanK', fatherName: 'Bapak Bagia', motherName: 'Ibu Seriani',

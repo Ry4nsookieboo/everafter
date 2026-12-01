@@ -1013,6 +1013,7 @@ function toast(key) {
 }
 
 renderLanguage();
+document.documentElement.classList.remove('i18n-pending');
 let languageFrame = 0;
 $$('[data-language]').forEach(button => {
   button.addEventListener('click', () => {
