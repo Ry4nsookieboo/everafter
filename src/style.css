@@ -518,8 +518,6 @@ html:has(.memory-realm[open]){overflow:hidden}
 
 #wish-list[data-sliding] { overflow:clip; overflow-anchor:none }
 
-#closing .closing-star { translate: max(24px - 50vw, min(-170px, -15vw)) 0; }
-
 #constellation .story-star-visual {
   position:absolute;
   inset:-1px;

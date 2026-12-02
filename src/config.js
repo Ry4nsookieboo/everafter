@@ -38,6 +38,6 @@ export const wedding = {
   longitude:138.7518,
   mapUrl:'https://www.google.com/maps/search/?api=1&qu  ery=Lake%20Kawaguchi%20Fujikawaguchiko%20Yamanashi%20Japan',
   mapEmbedUrl:'https://maps.google.com/maps?q=35.5179,138.7518&z=12&output=embed',
-  dressCode:{en:'Garden evening attire · Champagne, ivory & midnight tones',id:'Busana malam di taman · Nuansa sampanye, gading, dan biru malam'},
+  dressCode:{en:'Garden evening attire · Champagne, ivory & midnight tones',id:'Busana elegan untuk pesta taman malam hari · Nuansa Champagne, Ivory & Midnight Blue'},
   gallery:['./assets/images/gallery-01.png','./assets/images/gallery-02.png','./assets/images/gallery-03.png','./assets/images/gallery-04.png']
 };
