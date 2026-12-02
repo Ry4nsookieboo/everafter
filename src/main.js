@@ -222,6 +222,7 @@ async function visitMemory(index, returning=false){
   const rect=source.getBoundingClientRect();
   const origin={x:rect.left+rect.width/2,y:rect.top+rect.height/2};
   if(!returning){
+    visitedStoryStars.add(button);
     storyGuide?.finish();
     button.classList.add('destiny-chosen');
     $('#constellation').classList.add('destiny-lit');
@@ -243,6 +244,8 @@ async function visitMemory(index, returning=false){
     scene.inert=false;
     if(returning){
       realm.close();button.focus({preventScroll:true});
+      storyGuide = nextStoryGuide();
+      storyGuide?.start();
     }else back.focus({preventScroll:true});
     traveling=false;
   }
@@ -260,7 +263,12 @@ back.onclick=()=>visitMemory(selectedStoryIndex,true);
 realm.addEventListener('cancel',e=>{e.preventDefault();if(!traveling)back.click();});
 
 const storyStars = w.story.map((entry, index) => {
-  const button = el('button', 'star-button', '✦');
+  const button = el('button', 'star-button');
+  const glyph = el('span', 'story-star-glyph', '✦');
+  glyph.setAttribute('aria-hidden', 'true');
+  const visual = el('span', 'story-star-visual');
+  visual.append(glyph);
+  button.append(visual);
   const [x, y] = positions[index] || [50, 50];
   button.style.left = x + '%';
   button.style.top = y + '%';
@@ -388,7 +396,13 @@ w.gallery.forEach((path, index) => {
   media(front, null, index, () => galleryLabel('gallery.memory', index, true));
   media(back, path, index, () => galleryLabel('gallery.missing', index, true), true, () => galleryLabel('gallery.photo', index));
   inner.append(front, back);
-  button.append(inner);
+  if (index === 0) {
+    const visual = el('div', 'memory-card-visual');
+    visual.append(inner);
+    button.append(visual);
+  } else {
+    button.append(inner);
+  }
   zoom.hidden = true;
   zoom.onclick = () => showPhoto(index);
   button.onclick = () => {
@@ -398,7 +412,7 @@ w.gallery.forEach((path, index) => {
     card.classList.toggle('flipped', open);
     zoom.hidden = !open;
     particleBurst(card);
-    if (open) galleryGuide?.finish();
+    if (open && index === 0) galleryGuide?.finish();
   };
   card.append(button, zoom);
   $('#gallery-grid').append(card);
@@ -495,31 +509,103 @@ rsvpForm.onsubmit = async event => {
   }
 };
 
-const wishCount = $('#wish-count');
-let wishLimit = 4, wishItems = [], wishLimited = false, wishesLoaded = false, loadingWishes = false;
+const WISH_PREVIEW_SIZE = 4;
+const WISH_INTERVAL_MS = 2000;
+const WISH_TRANSITION_MS = 700;
+const wishCount = $('#wish-count'), wishList = $('#wish-list'), wishToggle = $('#more-wishes');
+const wishTrack = el('div');
+wishList.append(wishTrack);
+let wishItems = [], wishLimited = false, wishesLoaded = false, loadingWishes = false;
+let wishStart = 0, wishesExpanded = false, wishesVisible = false;
+let wishTimer, wishSlide;
 bindCopy(wishCount, 'wishes.connecting');
+
+function wishRow(item) {
+  const row = el('article', 'wish-entry');
+  const top = el('div', 'wish-entry-top');
+  const time = bind(el('time'), () => i18n.date(item.date, w.timeZone));
+  if (item.date && Number.isFinite(new Date(item.date).getTime())) time.dateTime = new Date(item.date).toISOString();
+  top.append(el('strong', '', item.name), time);
+  row.append(top, el('p', '', item.message));
+  return row;
+}
+
+function endWishSlide(advance) {
+  if (!wishSlide) return;
+  if (advance) {
+    wishTrack.firstElementChild.remove();
+    wishStart = (wishStart + 1) % wishItems.length;
+  } else {
+    wishTrack.lastElementChild.remove();
+  }
+  wishSlide.movement.onfinish = null;
+  wishSlide.movement.cancel();
+  wishSlide.resize.cancel();
+  wishSlide = null;
+  wishList.removeAttribute('data-sliding');
+}
+
+function advanceWish() {
+  if (wishSlide) return;
+  const height = parseFloat(getComputedStyle(wishTrack).height);
+  const outgoing = parseFloat(getComputedStyle(wishTrack.firstElementChild).height);
+  const incoming = wishRow(wishItems[(wishStart + WISH_PREVIEW_SIZE) % wishItems.length]);
+  wishList.setAttribute('data-sliding', '');
+  wishTrack.append(incoming);
+  const nextHeight = height - outgoing + parseFloat(getComputedStyle(incoming).height);
+  const timing = {duration: WISH_TRANSITION_MS, easing: 'cubic-bezier(.27,.73,.23,1)', fill: 'both'};
+  const resize = wishList.animate([{height: height + 'px'}, {height: nextHeight + 'px'}], timing);
+  const movement = wishTrack.animate([{transform:'translateY(0)'}, {transform:'translateY(-' + outgoing + 'px)'}], timing);
+  wishSlide = {resize, movement};
+  movement.onfinish = () => endWishSlide(true);
+}
+
+function syncWishRotation() {
+  clearInterval(wishTimer);
+  if (wishesVisible && !document.hidden && !wishesExpanded && wishItems.length > WISH_PREVIEW_SIZE) {
+    wishTimer = setInterval(advanceWish, WISH_INTERVAL_MS);
+  } else {
+    endWishSlide(false);
+  }
+}
+const wishObserver = new IntersectionObserver(([entry]) => {
+  wishesVisible = entry.isIntersecting;
+  syncWishRotation();
+});
+wishObserver.observe(wishList);
+document.addEventListener('visibilitychange', syncWishRotation);
+window.addEventListener('pagehide', () => {
+  wishObserver.disconnect();
+  wishesVisible = false;
+  syncWishRotation();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) wishObserver.observe(wishList);
+});
+
 function renderWishes() {
-  const list = $('#wish-list');
-  list.replaceChildren();
+  endWishSlide(false);
+  wishTrack.replaceChildren();
   bind(wishCount, () => wishesLoaded
     ? i18n.t(wishItems.length === 1 && !wishLimited ? 'wishes.one' : 'wishes.many', {
       count: i18n.number(wishItems.length) + (wishLimited ? '+' : '')
     })
     : i18n.t('wishes.unavailable'));
   if (!wishItems.length) {
-    list.append(bindCopy(el('p', 'wish-empty'), wishesLoaded ? 'wishes.empty' : 'wishes.unavailable'));
+    wishTrack.append(bindCopy(el('p', 'wish-empty'), wishesLoaded ? 'wishes.empty' : 'wishes.unavailable'));
   }
-  wishItems.slice(0, wishLimit).forEach(item => {
-    const row = el('article', 'wish-entry');
-    const top = el('div', 'wish-entry-top');
-    const time = bind(el('time'), () => i18n.date(item.date, w.timeZone));
-    if (item.date && Number.isFinite(new Date(item.date).getTime())) time.dateTime = new Date(item.date).toISOString();
-    top.append(el('strong', '', item.name), time);
-    row.append(top, el('p', '', item.message));
-    list.append(row);
-  });
-  $('#more-wishes').hidden = wishItems.length <= wishLimit;
+  const visibleCount = wishesExpanded ? wishItems.length : Math.min(wishItems.length, WISH_PREVIEW_SIZE);
+  for (let i = 0; i < visibleCount; i++) {
+    wishTrack.append(wishRow(wishItems[(wishStart + i) % wishItems.length]));
+  }
+  wishToggle.hidden = wishItems.length <= WISH_PREVIEW_SIZE;
+  wishToggle.setAttribute('aria-controls', 'wish-list');
+  wishToggle.setAttribute('aria-expanded', String(wishesExpanded));
+  wishToggle.dataset.i18n = wishesExpanded ? 'wishes.less' : 'wishes.more';
+  wishToggle.textContent = i18n.t(wishToggle.dataset.i18n);
+  syncWishRotation();
 }
+
 
 async function refreshWishes() {
   if (!sheets.configured || loadingWishes) return;
@@ -528,7 +614,14 @@ async function refreshWishes() {
   try {
     const result = await sheets.list();
     if (!Array.isArray(result.items)) throw new Error('Invalid guestbook response');
+    const currentWish = wishItems[wishStart];
     wishItems = result.items.filter(item => item && typeof item.name === 'string' && typeof item.message === 'string');
+    wishStart = 0;
+    if (wishItems.length <= WISH_PREVIEW_SIZE) wishesExpanded = false;
+    else if (!wishesExpanded && currentWish) {
+      wishStart = Math.max(0, wishItems.findIndex(item =>
+        item.name === currentWish.name && item.date === currentWish.date && item.message === currentWish.message));
+    }
     wishLimited = !!result.limited;
     wishesLoaded = true;
     renderWishes();
@@ -541,7 +634,8 @@ async function refreshWishes() {
   }
 }
 $('#more-wishes').onclick = () => {
-  wishLimit += 4;
+  wishesExpanded = !wishesExpanded;
+  wishStart = 0;
   renderWishes();
 };
 $('#refresh-wishes').onclick = refreshWishes;
@@ -906,7 +1000,7 @@ function observePortraits() {
   $$(".portrait-flip").forEach(card => portraitObserver.observe(card));
 }
 
-function createGuide(target, instruction) {
+function createGuide(target, instruction, ornament) {
   if (!target) return;
   const guide = el("span", "interaction-guide");
   guide.setAttribute("aria-hidden", "true");
@@ -915,9 +1009,16 @@ function createGuide(target, instruction) {
   const marker = el("span", "guide-marker");
   const cursor = el("span", "guide-arrow");
   cursor.innerHTML = '<svg width="32" height="32" viewBox="0 0 32 32"><path d="M8 6L10 24L15 18L19 25L22 23L18 17L26 16Z" fill="#fff1cf" stroke="#201917" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 6L15 18L10 24Z" fill="#d6b87d"/></svg>';
-  marker.append(cursor, el("span", "guide-ripple"));
-  guide.append(outline, marker, bindCopy(el('span', 'guide-label'), instruction));
-  target.append(guide);
+  const ripple = el("span", "guide-ripple");
+  marker.append(cursor, ripple);
+  const ornamentMarker = ornament && el("span", "guide-marker");
+  if (ornamentMarker) {
+    ornamentMarker.append(ripple);
+    ornament.append(outline, ornamentMarker);
+  }
+  if (!ornament) guide.append(outline);
+  guide.append(marker, bindCopy(el('span', 'guide-label'), instruction));
+  (target.querySelector('.memory-card-visual') || target).append(guide);
   const observer = new IntersectionObserver(([entry]) => {
     if (entry.intersectionRatio >= .4) guide.hidden = false;
     else if (entry.intersectionRatio <= .12) guide.hidden = true;
@@ -927,11 +1028,18 @@ function createGuide(target, instruction) {
     finish() {
       observer.disconnect();
       guide.remove();
+      outline.remove();
+      ornamentMarker?.remove();
     }
   };
 }
 
-const storyGuide = createGuide($('.star-button[aria-pressed="false"]'), "story.guide");
+const visitedStoryStars = new Set(storyStars.filter(star => star.getAttribute('aria-pressed') === 'true'));
+function nextStoryGuide() {
+  const target = storyStars.find(star => !visitedStoryStars.has(star));
+  return createGuide(target, 'story.guide', target?.querySelector('.story-star-visual'));
+}
+let storyGuide = nextStoryGuide();
 const galleryGuide = createGuide($(".memory-toggle"), "gallery.guide");
 
 // Keep selection native. Only a settled, visible range supplies particle positions.

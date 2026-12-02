@@ -123,6 +123,7 @@ export default {
   "wishes.book": "UCAPAN HANGAT DARI PARA TAMU",
   "wishes.connecting": "Menghubungkan…",
   "wishes.refresh": "Muat ulang ucapan",
+  "wishes.less": "Tampilkan lebih sedikit",
   "wishes.more": "Lihat lebih banyak",
   "wishes.one": "{count} ucapan",
   "wishes.many": "{count} ucapan",

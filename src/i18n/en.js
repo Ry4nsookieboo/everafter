@@ -123,6 +123,7 @@ export default {
   "wishes.book": "WARM WORDS FROM OUR GUESTS",
   "wishes.connecting": "Connecting…",
   "wishes.refresh": "Refresh wishes",
+  "wishes.less": "Show less",
   "wishes.more": "Load more",
   "wishes.one": "{count} wish",
   "wishes.many": "{count} wishes",
